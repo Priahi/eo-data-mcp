@@ -1,0 +1,12 @@
+{
+  "type": "Catalog",
+  "stac_version": "1.0.0",
+  "id": "fixture-catalog",
+  "description": "Synthetic offline STAC catalogue for tests and the conformance suite. Not an operational archive.",
+  "links": [
+    {"rel": "root", "href": "./catalog.json", "type": "application/json"},
+    {"rel": "self", "href": "./catalog.json", "type": "application/json"},
+    {"rel": "child", "href": "./collections/demo-optical.json", "type": "application/json"},
+    {"rel": "child", "href": "./collections/demo-dem.json", "type": "application/json"}
+  ]
+}

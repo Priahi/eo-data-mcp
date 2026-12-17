@@ -1,0 +1,52 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eo-data-mcp"
+dynamic = ["version"]
+description = "Vendor-neutral Earth observation MCP server and a conformance kit for geospatial MCP tools."
+readme = "README.md"
+requires-python = ">=3.11"
+license = {file = "LICENSE"}
+authors = [{name = "eo-data-mcp contributors"}]
+keywords = ["mcp", "stac", "earth-observation", "geospatial", "conformance"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "License :: OSI Approved :: Apache Software License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: GIS",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Homepage = "https://parsariahi.com"
+Source = "https://github.com/Priahi/eo-data-mcp"
+
+[project.scripts]
+eo-data-mcp = "eo_data_mcp.cli:main"
+geo-mcp-conformance = "geo_mcp_conformance.cli:main"
+
+[project.entry-points.pytest11]
+geo_mcp_conformance = "geo_mcp_conformance.plugin"
+
+[tool.setuptools.dynamic]
+version = {attr = "eo_data_mcp.__version__"}
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+eo_data_mcp = ["fixtures/stac/**/*.json", "py.typed"]
+geo_mcp_conformance = ["py.typed"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-q"

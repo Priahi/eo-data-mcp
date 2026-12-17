@@ -1,0 +1,32 @@
+{
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "demo-optical",
+  "title": "Demo optical",
+  "description": "Synthetic optical collection. Geographic bounds and projected windows are specified independently.",
+  "license": "CC-BY-4.0",
+  "keywords": ["synthetic", "fixture"],
+  "stac_extensions": [
+    "https://stac-extensions.github.io/projection/v1.1.0/schema.json",
+    "https://stac-extensions.github.io/eo/v1.1.0/schema.json"
+  ],
+  "extent": {
+    "spatial": {"bbox": [[-180, -90, 180, 90]]},
+    "temporal": {"interval": [["2019-01-01T00:00:00Z", "2024-07-01T00:00:00Z"]]}
+  },
+  "providers": [
+    {
+      "name": "Fixture Surveys",
+      "roles": ["producer", "licensor"],
+      "url": "https://example.com/fixture-surveys"
+    }
+  ],
+  "links": [
+    {"rel": "root", "href": "../../catalog.json", "type": "application/json"},
+    {"rel": "self", "href": "./demo-optical.json", "type": "application/json"},
+    {"rel": "license", "href": "https://creativecommons.org/licenses/by/4.0/", "type": "text/html"},
+    {"rel": "item", "href": "./demo-optical/items/item-west.json", "type": "application/json"},
+    {"rel": "item", "href": "./demo-optical/items/item-antimeridian.json", "type": "application/json"},
+    {"rel": "item", "href": "./demo-optical/items/item-old.json", "type": "application/json"}
+  ]
+}

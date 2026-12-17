@@ -1,0 +1,27 @@
+{
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "id": "item-old",
+  "collection": "demo-optical",
+  "geometry": null,
+  "bbox": [10.0, 10.0, 11.0, 11.0],
+  "properties": {
+    "datetime": "2019-01-01T00:00:00Z",
+    "platform": "demo-sat",
+    "instruments": ["demo-msi"],
+    "gsd": 30,
+    "eo:cloud_cover": 40,
+    "processing:level": "L1C"
+  },
+  "assets": {
+    "thumbnail": {
+      "href": "https://example.com/thumb/item-old.png",
+      "type": "image/png",
+      "roles": ["thumbnail"]
+    }
+  },
+  "links": [
+    {"rel": "collection", "href": "../../demo-optical.json", "type": "application/json"},
+    {"rel": "self", "href": "./item-old.json", "type": "application/json"}
+  ]
+}
