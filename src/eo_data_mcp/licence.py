@@ -50,7 +50,7 @@ def describe_licence_documents(
         if isinstance(properties, dict):
             item_text = _text(properties.get("license"))
     if item_text is not None:
-        raw = item_text
+        raw: str | None = item_text
         source = "item"
     else:
         raw = collection_text
@@ -63,7 +63,7 @@ def describe_licence_documents(
         "license": raw,
         "present": present,
         "spdx": spdx,
-        "restrictive": _restrictive(raw, spdx),
+        "restrictive": spdx not in _OPEN,
         "source": source,
         "links": _license_links(collection) + ([] if item is None else _license_links(item)),
     }
@@ -97,10 +97,6 @@ def _from_url(value: str) -> str | None:
         token = lowered.rsplit(marker, 1)[1].strip("/")
         return _BY_LOWER.get(token)
     return None
-
-
-def _restrictive(_raw: str | None, spdx: str | None) -> bool:
-    return spdx not in _OPEN
 
 
 def _text(value: object) -> str | None:

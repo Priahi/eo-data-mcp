@@ -11,8 +11,6 @@ import re
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from eo_data_mcp.support import assert_never
-
 CrsType = Literal["geographic", "geographic_3d", "projected", "geocentric"]
 Unit = Literal["degree", "metre"]
 
@@ -210,12 +208,10 @@ def _geographic(
     text: str,
     code: str,
     name: str,
-    crs_type: CrsType,
+    crs_type: Literal["geographic", "geographic_3d"],
     epsg_axis_order: tuple[str, ...],
     stac_axis_order: tuple[str, ...],
 ) -> CrsInfo:
-    if crs_type not in {"geographic", "geographic_3d"}:
-        assert_never(crs_type)  # type: ignore[arg-type]
     return _known(
         text,
         authority="EPSG",

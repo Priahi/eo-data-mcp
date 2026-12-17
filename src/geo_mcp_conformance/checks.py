@@ -11,7 +11,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from geo_mcp_conformance.support import assert_never
+from eo_data_mcp.support import assert_never
 
 SuiteName = Literal["core", "extended", "all"]
 CheckSuite = Literal["core", "extended"]

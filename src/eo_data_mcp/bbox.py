@@ -35,7 +35,7 @@ def validate_bbox(bbox: object, crs: str = "OGC:CRS84") -> dict[str, Any]:
     if crs_type == "projected":
         return _projected(parsed, numbers, issues)
     if crs_type == "geocentric":
-        return _ordered_cartesian(parsed, numbers, issues, unit=parsed.unit)
+        return _ordered_cartesian(parsed, numbers, issues)
     assert_never(crs_type)
 
 
@@ -191,10 +191,7 @@ def _ordered_cartesian(
     parsed: CrsInfo,
     numbers: list[float],
     issues: list[Issue],
-    *,
-    unit: str | None,
 ) -> dict[str, Any]:
-    del unit
     minx, miny, maxx, maxy, minz, maxz = _unpack(numbers)
     issues.extend(_vertical_issues(minz, maxz))
     if minx > maxx or miny > maxy:

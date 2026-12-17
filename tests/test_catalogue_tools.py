@@ -6,6 +6,7 @@ from pathlib import Path
 
 import pytest
 
+from eo_data_mcp.assets import band_info, estimated_asset_bytes
 from eo_data_mcp.bbox import validate_bbox
 from eo_data_mcp.config import ServerConfig
 from eo_data_mcp.context import build_context
@@ -17,6 +18,29 @@ from eo_data_mcp.stac import LocalCatalog, build_search_url, open_catalog
 from eo_data_mcp.temporal import parse_interval
 from eo_data_mcp.tools import invoke
 from eo_data_mcp.window import plan_window
+
+
+def test_mixed_band_types_use_the_widest_sample() -> None:
+    asset = {
+        "proj:shape": [10, 10],
+        "eo:bands": [{"data_type": "uint8"}, {"data_type": "float32"}],
+    }
+    assert band_info(asset) == (2, 4, "float32")
+    assert estimated_asset_bytes(asset) == 800
+
+
+def test_local_catalog_refuses_a_symlink_outside_the_root(tmp_path: Path) -> None:
+    root = tmp_path / "catalog"
+    collections = root / "collections"
+    collections.mkdir(parents=True)
+    (root / "catalog.json").write_text('{"type": "Catalog"}', encoding="utf-8")
+    outside = tmp_path / "secret.json"
+    outside.write_text('{"id": "secret"}', encoding="utf-8")
+    (collections / "escape.json").symlink_to(outside)
+    with pytest.raises(ToolError) as exc:
+        LocalCatalog.load(root)
+    assert exc.value.code == "invalid_catalog"
+    assert "secret" not in exc.value.message
 
 
 def test_spdx_normalisation() -> None:

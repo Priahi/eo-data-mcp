@@ -1,1 +1,6 @@
+include NOTICE
+include SECURITY.md
+include CHANGELOG.md
+include README.md
+include LICENSE
 recursive-include src/eo_data_mcp/fixtures *.json

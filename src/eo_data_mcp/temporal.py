@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from eo_data_mcp.errors import ToolError
 
@@ -18,7 +18,7 @@ def parse_instant(value: str) -> datetime:
         raise ToolError("invalid_datetime", f"Cannot parse datetime {value!r}.") from exc
     if parsed.tzinfo is None:
         raise ToolError("invalid_datetime", f"Datetime {value!r} needs a timezone.")
-    return parsed.astimezone(timezone.utc)
+    return parsed.astimezone(UTC)
 
 
 def parse_interval(value: str) -> tuple[datetime | None, datetime | None]:
@@ -50,6 +50,4 @@ def ranges_overlap(
     item_start, item_end = right
     if start is not None and item_end < start:
         return False
-    if end is not None and item_start > end:
-        return False
-    return True
+    return end is None or item_start <= end

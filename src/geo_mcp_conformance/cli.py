@@ -5,14 +5,15 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Literal, Sequence
+from typing import Literal
 
+from eo_data_mcp.support import assert_never
 from geo_mcp_conformance import __version__
 from geo_mcp_conformance.checks import SuiteName, checks_for_suite
 from geo_mcp_conformance.runner import run_command, run_in_process
 from geo_mcp_conformance.scorecard import ReportFormat, render
-from geo_mcp_conformance.support import assert_never
 
 CommandName = Literal["run", "list-checks"]
 

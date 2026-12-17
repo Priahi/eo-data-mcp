@@ -6,7 +6,8 @@ import argparse
 import json
 import os
 import sys
-from typing import Sequence
+from collections.abc import Sequence
+from typing import Literal
 
 from eo_data_mcp import __version__
 from eo_data_mcp.config import ServerConfig
@@ -22,10 +23,13 @@ class ConfigError(Exception):
     """The process was started with an invalid configuration."""
 
 
+CommandName = Literal["tools", "serve", "call"]
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     parser = _parser()
     args = parser.parse_args(argv)
-    command = args.command
+    command = _command(args.command)
     if command == "tools":
         return _print_tools()
     if command == "serve":
@@ -33,6 +37,16 @@ def main(argv: Sequence[str] | None = None) -> int:
     if command == "call":
         return _call(args)
     assert_never(command)
+
+
+def _command(value: object) -> CommandName:
+    if value == "tools":
+        return "tools"
+    if value == "serve":
+        return "serve"
+    if value == "call":
+        return "call"
+    raise ConfigError(f"Unknown command {value!r}.")
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -109,7 +123,10 @@ def _config_from_args(args: argparse.Namespace, *, require_catalog: bool) -> Ser
     if args.demo and args.catalog:
         raise ConfigError("Pass either --demo or --catalog.")
     if args.demo:
-        catalog: str | None = str(demo_catalog())
+        try:
+            catalog: str | None = str(demo_catalog())
+        except FileNotFoundError as exc:
+            raise ConfigError(str(exc)) from exc
     elif args.catalog:
         catalog = args.catalog
     else:

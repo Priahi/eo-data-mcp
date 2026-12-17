@@ -3,13 +3,18 @@
 from __future__ import annotations
 
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any
 
 from eo_data_mcp.fixtures import demo_catalog
 from geo_mcp_conformance.checks import Check, SuiteName, checks_for_suite
 from geo_mcp_conformance.scorecard import CheckOutcome, Scorecard
-from geo_mcp_conformance.transport import ProtocolError, StdioTransport, Transport, InProcessTransport
+from geo_mcp_conformance.transport import (
+    InProcessTransport,
+    ProtocolError,
+    StdioTransport,
+    Transport,
+)
 
 
 def run_in_process(
@@ -121,7 +126,7 @@ def _server_info(initialized: dict[str, Any]) -> dict[str, str | None]:
 
 
 def _now() -> str:
-    return datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
+    return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
 def _elapsed(started: float) -> float:
