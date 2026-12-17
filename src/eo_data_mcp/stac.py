@@ -7,13 +7,13 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Literal, Protocol
-from urllib.parse import quote, unquote, urlencode, urlparse
+from urllib.parse import quote, unquote, urlencode, urljoin, urlparse
 
 from eo_data_mcp.assets import asset_summary
 from eo_data_mcp.bbox import footprints, intersects
 from eo_data_mcp.errors import ToolError
-from eo_data_mcp.http import HttpClient
-from eo_data_mcp.support import assert_never
+from eo_data_mcp.http import HttpClient, normalize_http_url
+from eo_data_mcp.support import json_dict
 from eo_data_mcp.temporal import parse_instant, ranges_overlap
 
 _PROPERTY_KEYS = (
@@ -55,7 +55,11 @@ class CatalogSource(Protocol):
 
 
 class LocalCatalog:
-    """A static STAC catalog on disk. Files outside the root are never opened."""
+    """A static STAC catalog on disk.
+
+    A JSON file is opened only when its resolved path stays inside the
+    catalogue root. A symlink that points elsewhere is refused.
+    """
 
     kind: Literal["local", "remote"] = "local"
 
@@ -66,16 +70,17 @@ class LocalCatalog:
 
     @classmethod
     def load(cls, root: Path) -> LocalCatalog:
+        root = root.resolve()
         catalog_path = root / "catalog.json"
         if not catalog_path.is_file():
             raise ToolError("catalog_not_found", f"No catalog.json in {root}.")
-        _read_json(catalog_path)
+        _read_json(catalog_path, root)
         collection_dir = root / "collections"
         if not collection_dir.is_dir():
             raise ToolError("invalid_catalog", "The catalogue has no collections directory.")
         collections: dict[str, dict[str, Any]] = {}
         for path in sorted(collection_dir.glob("*.json")):
-            document = _read_json(path)
+            document = _read_json(path, root)
             collection_id = document.get("id")
             if not isinstance(collection_id, str) or not collection_id:
                 raise ToolError("invalid_catalog", f"{path.name} has no collection id.")
@@ -86,7 +91,7 @@ class LocalCatalog:
             if not item_dir.is_dir():
                 continue
             for path in sorted(item_dir.glob("*.json")):
-                document = _read_json(path)
+                document = _read_json(path, root)
                 item_id = document.get("id")
                 if not isinstance(item_id, str) or not item_id:
                     raise ToolError("invalid_catalog", f"{path.name} has no item id.")
@@ -127,7 +132,14 @@ class LocalCatalog:
         matched.sort(key=lambda item: str(item.get("id") or ""))
         matched.sort(key=_datetime_key, reverse=True)
         page = matched[: query.limit_applied]
-        return _page(query, [item_summary(item) for item in page], len(matched), warnings, truncated=len(matched) > len(page))
+        return _page(
+            query,
+            [item_summary(item) for item in page],
+            len(matched),
+            warnings,
+            truncated=len(matched) > len(page),
+            next_href=None,
+        )
 
 
 class HttpCatalog:
@@ -136,7 +148,7 @@ class HttpCatalog:
     kind: Literal["local", "remote"] = "remote"
 
     def __init__(self, base_url: str, client: HttpClient) -> None:
-        self.base_url = base_url.rstrip("/")
+        self.base_url = normalize_http_url(base_url).rstrip("/")
         self._client = client
 
     def list_collections(self) -> list[dict[str, Any]]:
@@ -170,15 +182,24 @@ class HttpCatalog:
         if len(items) > query.limit_applied:
             items = items[: query.limit_applied]
         matched = _matched(payload, len(items))
-        truncated = matched > len(items) or _has_next(payload.get("links"))
-        return _page(query, [item_summary(item) for item in items], matched, [], truncated=truncated)
+        has_next, next_href = _next_link(payload.get("links"), url)
+        truncated = matched > len(items) or has_next
+        return _page(
+            query,
+            [item_summary(item) for item in items],
+            matched,
+            [],
+            truncated=truncated,
+            next_href=next_href,
+        )
 
 
 def open_catalog(catalog: str, *, timeout_s: float, max_bytes: int) -> CatalogSource:
     """Open a local ``catalog.json`` directory or a remote STAC API root."""
-    if catalog.startswith(("http://", "https://")):
-        return HttpCatalog(catalog, HttpClient(timeout_s=timeout_s, max_bytes=max_bytes))
-    path = _local_root(catalog)
+    text = catalog.strip()
+    if text.lower().startswith(("http://", "https://")):
+        return HttpCatalog(text, HttpClient(timeout_s=timeout_s, max_bytes=max_bytes))
+    path = _local_root(text)
     if path.is_file():
         return LocalCatalog.load(path.parent if path.name == "catalog.json" else path)
     return LocalCatalog.load(path)
@@ -204,9 +225,9 @@ def build_search_url(
 
 
 def collection_summary(document: dict[str, Any]) -> dict[str, Any]:
-    extent = document.get("extent") if isinstance(document.get("extent"), dict) else {}
-    spatial = extent.get("spatial") if isinstance(extent.get("spatial"), dict) else {}
-    temporal = extent.get("temporal") if isinstance(extent.get("temporal"), dict) else {}
+    extent = json_dict(document.get("extent"))
+    spatial = json_dict(extent.get("spatial"))
+    temporal = json_dict(extent.get("temporal"))
     return {
         "id": document.get("id"),
         "title": document.get("title") if isinstance(document.get("title"), str) else None,
@@ -217,8 +238,8 @@ def collection_summary(document: dict[str, Any]) -> dict[str, Any]:
 
 
 def item_summary(item: dict[str, Any]) -> dict[str, Any]:
-    properties = item.get("properties") if isinstance(item.get("properties"), dict) else {}
-    assets = item.get("assets") if isinstance(item.get("assets"), dict) else {}
+    properties = json_dict(item.get("properties"))
+    assets = json_dict(item.get("assets"))
     geometry = item.get("geometry")
     return {
         "id": item.get("id"),
@@ -231,13 +252,13 @@ def item_summary(item: dict[str, Any]) -> dict[str, Any]:
 
 
 def item_document(item: dict[str, Any], *, max_bytes: int) -> dict[str, Any]:
-    properties = item.get("properties") if isinstance(item.get("properties"), dict) else {}
+    properties = json_dict(item.get("properties"))
     selected = {key: properties[key] for key in _PROPERTY_KEYS if key in properties}
-    assets = item.get("assets") if isinstance(item.get("assets"), dict) else {}
+    assets = json_dict(item.get("assets"))
     summarized = {
-        key: asset_summary(key, asset, max_bytes=max_bytes)
+        key: asset_summary(key, json_dict(asset), max_bytes=max_bytes)
         for key, asset in assets.items()
-        if isinstance(key, str) and isinstance(asset, dict)
+        if isinstance(asset, dict)
     }
     return {
         "id": item.get("id"),
@@ -258,6 +279,7 @@ def _page(
     warnings: list[str],
     *,
     truncated: bool,
+    next_href: str | None,
 ) -> dict[str, Any]:
     return {
         "limit_requested": query.limit_requested,
@@ -266,6 +288,7 @@ def _page(
         "number_returned": len(items),
         "number_matched": matched,
         "truncated": truncated,
+        "next": next_href,
         "items": items,
         "warnings": warnings,
     }
@@ -294,7 +317,7 @@ def _time_hits(
     interval: tuple[datetime | None, datetime | None],
     warnings: list[str],
 ) -> bool:
-    properties = item.get("properties") if isinstance(item.get("properties"), dict) else {}
+    properties = json_dict(item.get("properties"))
     try:
         span = _item_interval(properties)
     except ToolError:
@@ -318,7 +341,7 @@ def _item_interval(properties: dict[str, Any]) -> tuple[datetime, datetime] | No
 
 
 def _datetime_key(item: dict[str, Any]) -> str:
-    properties = item.get("properties") if isinstance(item.get("properties"), dict) else {}
+    properties = json_dict(item.get("properties"))
     value = properties.get("datetime")
     if isinstance(value, str):
         return value
@@ -334,10 +357,25 @@ def _matched(payload: dict[str, Any], returned: int) -> int:
     return returned
 
 
-def _has_next(links: object) -> bool:
+def _next_link(links: object, base: str) -> tuple[bool, str | None]:
+    """Return whether a next page exists, and a safe absolute URL when one does."""
     if not isinstance(links, list):
-        return False
-    return any(isinstance(link, dict) and link.get("rel") == "next" for link in links)
+        return False, None
+    for link in links:
+        if not isinstance(link, dict) or link.get("rel") != "next":
+            continue
+        href = link.get("href")
+        if not isinstance(href, str) or not href.strip():
+            return True, None
+        joined = urljoin(base, href.strip())
+        try:
+            safe = normalize_http_url(joined)
+        except ToolError:
+            return True, None
+        if len(safe) > 2000:
+            return True, None
+        return True, safe
+    return False, None
 
 
 def _collection_url(base: str, collection_id: str) -> str:
@@ -355,9 +393,12 @@ def _local_root(catalog: str) -> Path:
     return Path(catalog).expanduser()
 
 
-def _read_json(path: Path) -> dict[str, Any]:
+def _read_json(path: Path, root: Path) -> dict[str, Any]:
+    resolved = path.resolve()
+    if not resolved.is_relative_to(root):
+        raise ToolError("invalid_catalog", f"{path.name} resolves outside the catalogue root.")
     try:
-        payload = json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(resolved.read_text(encoding="utf-8"))
     except json.JSONDecodeError as exc:
         raise ToolError("invalid_catalog", f"{path.name} is not JSON.") from exc
     except OSError as exc:
@@ -405,10 +446,3 @@ def _format_number(value: float) -> str:
     text = format(float(value), ".8f").rstrip("0").rstrip(".")
     return text or "0"
 
-
-def describe_source(kind: Literal["local", "remote"]) -> str:
-    if kind == "local":
-        return "local"
-    if kind == "remote":
-        return "remote"
-    assert_never(kind)

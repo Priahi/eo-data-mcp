@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,26 +8,37 @@ dynamic = ["version"]
 description = "Vendor-neutral Earth observation MCP server and a conformance kit for geospatial MCP tools."
 readme = "README.md"
 requires-python = ">=3.11"
-license = {file = "LICENSE"}
-authors = [{name = "eo-data-mcp contributors"}]
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+authors = [{name = "Parsa Riahi"}]
 keywords = ["mcp", "stac", "earth-observation", "geospatial", "conformance"]
 classifiers = [
     "Development Status :: 4 - Beta",
-    "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Topic :: Scientific/Engineering :: GIS",
+    "Typing :: Typed",
 ]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+    "mypy>=1.13",
+    "build>=1.2",
+    "twine>=6",
+]
 
 [project.urls]
-Homepage = "https://parsariahi.com"
-Source = "https://github.com/Priahi/eo-data-mcp"
+Homepage = "https://github.com/Priahi/eo-data-mcp"
+Repository = "https://github.com/Priahi/eo-data-mcp"
+Issues = "https://github.com/Priahi/eo-data-mcp/issues"
+Changelog = "https://github.com/Priahi/eo-data-mcp/blob/main/CHANGELOG.md"
 
 [project.scripts]
 eo-data-mcp = "eo_data_mcp.cli:main"
@@ -50,3 +61,21 @@ geo_mcp_conformance = ["py.typed"]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+
+[tool.ruff]
+target-version = "py311"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eo_data_mcp", "geo_mcp_conformance"]
+
+[tool.mypy]
+python_version = "3.11"
+mypy_path = "src"
+packages = ["eo_data_mcp", "geo_mcp_conformance"]
+strict = true
+warn_unused_ignores = true

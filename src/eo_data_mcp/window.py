@@ -14,6 +14,7 @@ from eo_data_mcp.assets import asset_crs_identifier, band_info, saturate
 from eo_data_mcp.bbox import validate_bbox
 from eo_data_mcp.crs import parse_crs
 from eo_data_mcp.errors import ToolError
+from eo_data_mcp.support import is_positive_int
 
 
 def plan_window(
@@ -67,18 +68,25 @@ def plan_window(
     pixel_count = width * height
     band_count, sample_bytes, _data_type = band_info(asset)
     estimated = saturate(pixel_count, band_count, sample_bytes)
-    if pixel_count > max_pixels or estimated > max_bytes:
+    details = {
+        "pixel_count": pixel_count,
+        "max_pixels": max_pixels,
+        "estimated_bytes": estimated,
+        "max_bytes": max_bytes,
+        "width": width,
+        "height": height,
+    }
+    if pixel_count > max_pixels:
         raise ToolError(
-            "window_too_large" if pixel_count > max_pixels else "window_bytes_exceeded",
-            "Refusing to plan a window above the size cap.",
-            {
-                "pixel_count": pixel_count,
-                "max_pixels": max_pixels,
-                "estimated_bytes": estimated,
-                "max_bytes": max_bytes,
-                "width": width,
-                "height": height,
-            },
+            "window_too_large",
+            f"Window is {pixel_count} pixels, above the cap of {max_pixels}.",
+            details,
+        )
+    if estimated > max_bytes:
+        raise ToolError(
+            "window_bytes_exceeded",
+            f"Window is about {estimated} bytes, above the cap of {max_bytes}.",
+            details,
         )
     clipped = (col0, col1, row0, row1) != (raw_col0, raw_col1, raw_row0, raw_row1)
     return {
@@ -135,7 +143,7 @@ def _shape(shape: object) -> tuple[int, int]:
     if not isinstance(shape, list) or len(shape) != 2:
         raise ToolError("missing_proj_shape", "proj:shape must be [rows, cols].")
     rows, cols = shape
-    if not _positive_int(rows) or not _positive_int(cols):
+    if not is_positive_int(rows) or not is_positive_int(cols):
         raise ToolError("missing_proj_shape", "proj:shape must be positive integers [rows, cols].")
     return int(rows), int(cols)
 
@@ -163,6 +171,3 @@ def _snap(value: float) -> float:
 def _clip(value: int, limit: int) -> int:
     return max(0, min(limit, value))
 
-
-def _positive_int(value: object) -> bool:
-    return isinstance(value, int) and not isinstance(value, bool) and value > 0

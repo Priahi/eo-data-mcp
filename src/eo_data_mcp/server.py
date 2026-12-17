@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
 import sys
 import traceback
@@ -36,10 +37,10 @@ def handle_message(message: Any, ctx: Context) -> dict[str, Any] | None:
 
 def serve_stdio(ctx: Context, stdin: TextIO, stdout: TextIO) -> int:
     """Serve MCP until stdin closes. Logs go to stderr."""
-    try:
-        stdout.reconfigure(line_buffering=True)  # type: ignore[attr-defined]
-    except (AttributeError, OSError):
-        pass
+    reconfigure = getattr(stdout, "reconfigure", None)
+    if callable(reconfigure):
+        with contextlib.suppress(OSError, ValueError):
+            reconfigure(line_buffering=True)
     if ctx.config.verbose:
         print("eo-data-mcp ready", file=sys.stderr)
     try:

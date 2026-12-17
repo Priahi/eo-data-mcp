@@ -5,10 +5,12 @@ from __future__ import annotations
 from typing import Any
 
 from eo_data_mcp.licence import describe_licence_documents
+from eo_data_mcp.support import json_dict
+
 
 def provenance_from_documents(collection: dict[str, Any], item: dict[str, Any]) -> dict[str, Any]:
     """Build a bounded provenance record. Unknown properties are left out."""
-    properties = item.get("properties") if isinstance(item.get("properties"), dict) else {}
+    properties = json_dict(item.get("properties"))
     geometry = item.get("geometry")
     licence = describe_licence_documents(collection, item)
     return {

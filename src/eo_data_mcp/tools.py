@@ -13,8 +13,8 @@ from eo_data_mcp.crs import parse_crs
 from eo_data_mcp.errors import ToolError
 from eo_data_mcp.licence import describe_licence_documents
 from eo_data_mcp.provenance import provenance_from_documents
-from eo_data_mcp.stac import SearchQuery, describe_source, item_document
-from eo_data_mcp.support import assert_never
+from eo_data_mcp.stac import CatalogSource, SearchQuery, item_document
+from eo_data_mcp.support import assert_never, json_dict
 from eo_data_mcp.temporal import parse_interval
 from eo_data_mcp.window import plan_window
 
@@ -68,31 +68,19 @@ def call_tool(name: str, arguments: object, ctx: Context) -> dict[str, Any]:
 
 def _stac_list_collections(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
     del arguments
-    ctx.charge()
-    catalog = ctx.require_catalog()
-    return {"source": describe_source(catalog.kind), "collections": catalog.list_collections()}
+    catalog = _catalog(ctx)
+    return {"source": catalog.kind, "collections": catalog.list_collections()}
 
 
 def _stac_search(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    ctx.charge()
-    catalog = ctx.require_catalog()
-    bbox = arguments.get("bbox")
-    bbox_values: tuple[float, ...] | None = None
-    if bbox is not None:
-        report = validate_bbox(bbox, "OGC:CRS84")
-        if report["valid"] is not True:
-            raise ToolError(
-                "invalid_bbox",
-                "Search bbox must be longitude, latitude in CRS84 order.",
-                {"issues": report["issues"]},
-            )
-        bbox_values = tuple(float(value) for value in bbox)
+    bbox_values = _search_bbox(arguments.get("bbox"))
     datetime_text = arguments.get("datetime")
     interval = parse_interval(datetime_text) if isinstance(datetime_text, str) else None
+    collections = _search_collections(arguments.get("collections"))
     requested, applied, capped = _resolve_limit(arguments, ctx)
-    collections = arguments.get("collections")
+    catalog = _catalog(ctx)
     query = SearchQuery(
-        collections=tuple(collections) if collections is not None else None,
+        collections=collections,
         bbox=bbox_values,
         interval=interval,
         datetime_text=datetime_text if isinstance(datetime_text, str) else None,
@@ -104,17 +92,15 @@ def _stac_search(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
 
 
 def _stac_get_item(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    ctx.charge()
-    catalog = ctx.require_catalog()
+    catalog = _catalog(ctx)
     item = catalog.get_item(arguments["collection"], arguments["item_id"])
     return item_document(item, max_bytes=ctx.config.max_bytes)
 
 
 def _stac_inspect_asset(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    ctx.charge()
-    catalog = ctx.require_catalog()
+    catalog = _catalog(ctx)
     item = catalog.get_item(arguments["collection"], arguments["item_id"])
-    assets = item.get("assets") if isinstance(item.get("assets"), dict) else {}
+    assets = json_dict(item.get("assets"))
     selected = _select_assets(assets, arguments.get("asset"))
     return {
         "id": item.get("id"),
@@ -138,8 +124,7 @@ def _validate_bbox_tool(arguments: dict[str, Any], ctx: Context) -> dict[str, An
 
 
 def _describe_licence(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    ctx.charge()
-    catalog = ctx.require_catalog()
+    catalog = _catalog(ctx)
     collection = catalog.get_collection(arguments["collection"])
     item = None
     if "item_id" in arguments:
@@ -148,18 +133,16 @@ def _describe_licence(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]
 
 
 def _item_provenance(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    ctx.charge()
-    catalog = ctx.require_catalog()
+    catalog = _catalog(ctx)
     collection = catalog.get_collection(arguments["collection"])
     item = catalog.get_item(arguments["collection"], arguments["item_id"])
     return provenance_from_documents(collection, item)
 
 
 def _plan_asset_window(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
-    ctx.charge()
-    catalog = ctx.require_catalog()
+    catalog = _catalog(ctx)
     item = catalog.get_item(arguments["collection"], arguments["item_id"])
-    assets = item.get("assets") if isinstance(item.get("assets"), dict) else {}
+    assets = json_dict(item.get("assets"))
     selected = _select_assets(assets, arguments["asset"])
     key, asset = selected[0]
     requested = arguments.get("max_pixels")
@@ -183,6 +166,44 @@ def _plan_asset_window(arguments: dict[str, Any], ctx: Context) -> dict[str, Any
 def _server_limits(arguments: dict[str, Any], ctx: Context) -> dict[str, Any]:
     del arguments
     return ctx.config.limits()
+
+
+def _catalog(ctx: Context) -> CatalogSource:
+    """Return the configured catalogue and count one read against the rate limit."""
+    catalog = ctx.require_catalog()
+    ctx.charge()
+    return catalog
+
+
+def _search_bbox(bbox: object) -> tuple[float, ...] | None:
+    if bbox is None:
+        return None
+    report = validate_bbox(bbox, "OGC:CRS84")
+    if report["valid"] is not True or not isinstance(bbox, (list, tuple)):
+        raise ToolError(
+            "invalid_bbox",
+            "Search bbox must be longitude, latitude in CRS84 order.",
+            {"issues": report["issues"]},
+        )
+    return tuple(float(value) for value in bbox)
+
+
+def _search_collections(value: object) -> tuple[str, ...] | None:
+    if value is None:
+        return None
+    if not isinstance(value, list):
+        raise ToolError("invalid_arguments", "collections must be an array of strings.")
+    names: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            raise ToolError("invalid_arguments", "collections entries must be non-empty strings.")
+        if "," in item:
+            raise ToolError(
+                "invalid_arguments",
+                "Collection ids must not contain commas. The STAC search query joins them with commas.",
+            )
+        names.append(item)
+    return tuple(names)
 
 
 def _select_assets(assets: dict[str, Any], key: str | None) -> list[tuple[str, dict[str, Any]]]:
@@ -245,8 +266,8 @@ def _validate_arguments(tool: Tool, arguments: object) -> dict[str, Any]:
 def _check_type(param: Param, value: object) -> None:
     kind = param.json_type
     if kind == "string":
-        if not isinstance(value, str):
-            raise ToolError("invalid_arguments", f"{param.name} must be a string.")
+        if not isinstance(value, str) or not value.strip():
+            raise ToolError("invalid_arguments", f"{param.name} must be a non-empty string.")
         return
     if kind == "integer":
         if isinstance(value, bool) or not isinstance(value, int):
@@ -257,8 +278,8 @@ def _check_type(param: Param, value: object) -> None:
     if kind == "array":
         if not isinstance(value, list):
             raise ToolError("invalid_arguments", f"{param.name} must be an array.")
-        if param.item_type == "string" and not all(isinstance(item, str) for item in value):
-            raise ToolError("invalid_arguments", f"{param.name} must be an array of strings.")
+        if param.item_type == "string" and not all(isinstance(item, str) and item.strip() for item in value):
+            raise ToolError("invalid_arguments", f"{param.name} must be an array of non-empty strings.")
         if param.item_type == "number":
             for item in value:
                 if isinstance(item, bool) or not isinstance(item, (int, float)):
@@ -278,7 +299,8 @@ TOOLS: tuple[Tool, ...] = (
         name="stac_search",
         description=(
             "Search items. bbox is [west, south, east, north] in longitude/latitude. "
-            "datetime is a STAC interval. limit is capped by the server."
+            "datetime is a STAC interval. limit is capped by the server. "
+            "One page is returned. next is set when the API provides another page."
         ),
         params=(
             Param("collections", "array", "Collection ids to keep.", item_type="string"),

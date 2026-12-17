@@ -6,7 +6,7 @@ import json
 from dataclasses import dataclass
 from typing import Any, Literal
 
-from geo_mcp_conformance.support import assert_never
+from eo_data_mcp.support import assert_never
 
 Status = Literal["passed", "failed", "error", "skipped"]
 ReportFormat = Literal["json", "markdown"]
