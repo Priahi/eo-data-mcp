@@ -1,0 +1,57 @@
+{
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "id": "item-west",
+  "collection": "demo-optical",
+  "geometry": {
+    "type": "Polygon",
+    "coordinates": [[
+      [-123.5, 45.0],
+      [-122.0, 45.0],
+      [-122.0, 46.25],
+      [-123.5, 46.25],
+      [-123.5, 45.0]
+    ]]
+  },
+  "bbox": [-123.5, 45.0, -122.0, 46.25],
+  "properties": {
+    "datetime": "2024-06-01T18:30:00Z",
+    "created": "2024-06-01T20:00:00Z",
+    "updated": "2024-06-02T01:00:00Z",
+    "platform": "demo-sat",
+    "instruments": ["demo-msi"],
+    "constellation": "demo",
+    "gsd": 30,
+    "eo:cloud_cover": 12.5,
+    "processing:level": "L2A"
+  },
+  "assets": {
+    "data": {
+      "href": "https://example.com/cog/item-west-data.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "title": "Data",
+      "roles": ["data"],
+      "eo:bands": [{"name": "b1", "data_type": "uint16"}]
+    },
+    "visual": {
+      "href": "https://example.com/cog/item-west-visual.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "title": "Visual overview",
+      "roles": ["visual", "overview"],
+      "eo:bands": [
+        {"name": "red", "data_type": "uint8"},
+        {"name": "green", "data_type": "uint8"},
+        {"name": "blue", "data_type": "uint8"}
+      ],
+      "proj:epsg": 32610,
+      "proj:shape": [200, 400],
+      "proj:transform": [30.0, 0.0, 500000.0, 0.0, -30.0, 5100000.0, 0.0, 0.0, 1.0],
+      "proj:bbox": [500000.0, 5094000.0, 512000.0, 5100000.0]
+    }
+  },
+  "links": [
+    {"rel": "collection", "href": "../../demo-optical.json", "type": "application/json"},
+    {"rel": "self", "href": "./item-west.json", "type": "application/json"},
+    {"rel": "derived_from", "href": "https://example.com/scenes/item-west-l1c", "type": "application/json"}
+  ]
+}

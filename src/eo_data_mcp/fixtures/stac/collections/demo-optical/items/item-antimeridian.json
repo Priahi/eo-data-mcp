@@ -1,0 +1,27 @@
+{
+  "type": "Feature",
+  "stac_version": "1.0.0",
+  "id": "item-antimeridian",
+  "collection": "demo-optical",
+  "geometry": null,
+  "bbox": [170.0, -10.0, -170.0, 5.0],
+  "properties": {
+    "datetime": "2024-07-01T00:00:00Z",
+    "platform": "demo-sat",
+    "instruments": ["demo-msi"],
+    "gsd": 30,
+    "eo:cloud_cover": 0,
+    "processing:level": "L2A"
+  },
+  "assets": {
+    "visual": {
+      "href": "https://example.com/cog/item-antimeridian-visual.tif",
+      "type": "image/tiff; application=geotiff; profile=cloud-optimized",
+      "roles": ["visual"]
+    }
+  },
+  "links": [
+    {"rel": "collection", "href": "../../demo-optical.json", "type": "application/json"},
+    {"rel": "self", "href": "./item-antimeridian.json", "type": "application/json"}
+  ]
+}

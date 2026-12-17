@@ -1,0 +1,25 @@
+{
+  "type": "Collection",
+  "stac_version": "1.0.0",
+  "id": "demo-dem",
+  "title": "Demo elevation",
+  "description": "Synthetic elevation collection used to exercise a restrictive licence field.",
+  "license": "proprietary",
+  "keywords": ["synthetic", "fixture"],
+  "extent": {
+    "spatial": {"bbox": [[2, 48, 3, 49]]},
+    "temporal": {"interval": [["2023-03-15T12:00:00Z", "2023-03-15T12:00:00Z"]]}
+  },
+  "providers": [
+    {
+      "name": "Fixture Surveys",
+      "roles": ["producer"],
+      "url": "https://example.com/fixture-surveys"
+    }
+  ],
+  "links": [
+    {"rel": "root", "href": "../../catalog.json", "type": "application/json"},
+    {"rel": "self", "href": "./demo-dem.json", "type": "application/json"},
+    {"rel": "item", "href": "./demo-dem/items/item-dem.json", "type": "application/json"}
+  ]
+}
